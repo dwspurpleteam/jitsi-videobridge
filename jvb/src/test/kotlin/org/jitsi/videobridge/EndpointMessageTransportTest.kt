@@ -50,6 +50,13 @@ class EndpointMessageTransportTest : ShouldSpec() {
                 verify(exactly = 1) { conference.sendMessage(message, any(), true) }
                 message.from shouldBe "abcdef01"
             }
+            should("drop it when publishing data is disabled") {
+                val (conference, transport) = setup("abcdef01", canPublishData = false)
+
+                transport.endpointMessage(EndpointMessage(""))
+
+                verify(exactly = 0) { conference.sendMessage(any(), any(), any()) }
+            }
             should("drop it when the sender's ID is the transcriber ID") {
                 val (conference, transport) = setup(Conference.TRANSCRIBER_ID)
 
@@ -129,7 +136,10 @@ class EndpointMessageTransportTest : ShouldSpec() {
         }
     }
 
-    private fun setup(endpointId: String): Pair<Conference, EndpointMessageTransport> {
+    private fun setup(
+        endpointId: String,
+        canPublishData: Boolean = true
+    ): Pair<Conference, EndpointMessageTransport> {
         val conference = mockk<Conference>(relaxed = true) {
             every { isExpired } returns false
             every { localEndpoints } returns emptyList()
@@ -137,6 +147,7 @@ class EndpointMessageTransportTest : ShouldSpec() {
         val endpoint = mockk<Endpoint>(relaxed = true) {
             every { id } returns endpointId
             every { visitor } returns false
+            every { this@mockk.canPublishData } returns canPublishData
             every { this@mockk.conference } returns conference
         }
 
