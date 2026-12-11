@@ -257,6 +257,16 @@ class Colibri2ConferenceHandler(
             }
         }
 
+        val prefix = "streamapi-permissions-v1-"
+        c2endpoint.capabilities.map { it.name }.singleOrNull { it.startsWith(prefix) }?.let { command ->
+            val mask = command.removePrefix(prefix).toIntOrNull()
+            if (mask == null || mask !in 0..7) {
+                throw IqProcessingException(Condition.bad_request, "Invalid participant permissions")
+            }
+            endpoint.pluginPermissionMask = mask
+            respBuilder.addCapability(command)
+        }
+
         for (media in c2endpoint.media) {
             // TODO: support removing payload types/header extensions
             media.payloadTypes.forEach { ptExt ->

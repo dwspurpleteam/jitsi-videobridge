@@ -34,6 +34,7 @@ import org.jitsi.nlj.Transceiver
 import org.jitsi.nlj.TransceiverEventHandler
 import org.jitsi.nlj.format.PayloadType
 import org.jitsi.nlj.format.PayloadTypeEncoding
+import org.jitsi.rtp.extensions.looksLikeRtp
 import org.jitsi.nlj.rtp.AudioRtpPacket
 import org.jitsi.nlj.rtp.ParsedVideoPacket
 import org.jitsi.nlj.rtp.RtpExtension
@@ -653,7 +654,16 @@ class Endpoint @JvmOverloads constructor(
             // The endpoint is sending video if we (the transceiver) are receiving video.
             transceiver.isReceivingVideo()
 
+    // Updated only by the authenticated conference controller over Colibri.
+    @Volatile
+    var pluginPermissionMask = 7
+    val canPublishData: Boolean get() = pluginPermissionMask and 4 != 0
+
     private fun doSendSrtp(packetInfo: PacketInfo): Boolean {
+        if (pluginPermissionMask and 2 == 0 && packetInfo.packet.looksLikeRtp()) {
+            ByteBufferPool.returnBuffer(packetInfo.packet.buffer)
+            return true
+        }
         packetInfo.addEvent(SRTP_QUEUE_EXIT_EVENT)
 
         iceTransport.send(packetInfo.packet.buffer, packetInfo.packet.offset, packetInfo.packet.length)
@@ -881,6 +891,10 @@ class Endpoint @JvmOverloads constructor(
      * transceiver's incoming pipeline.
      */
     fun handleIncomingPacket(packetInfo: PacketInfo) {
+        if (pluginPermissionMask and 1 == 0 && packetInfo.packet.looksLikeRtp()) {
+            ByteBufferPool.returnBuffer(packetInfo.packet.buffer)
+            return
+        }
         if (visitor) {
             if (packetInfo.packet !is RtcpFbPliPacket && packetInfo.packet !is RtcpFbFirPacket) {
                 /* Never forward RTP/RTCP from a visitor, except PLI/FIR. */
@@ -1123,7 +1137,7 @@ class Endpoint @JvmOverloads constructor(
             // Each reason in wants() to reject an audio packet must go through this call to
             // [AudioSequenceNumberRewriter.dropped], so that the gap is closed. Packets that are lost later (for
             // example, when the send queue is full) are not recorded, and the receiver sees them as ordinary loss.
-            val wanted = isTransportConnected() && acceptAudio && conference.isEndpointAudioWanted(id, packet.ssrc)
+            val wanted = pluginPermissionMask and 2 != 0 && isTransportConnected() && acceptAudio && conference.isEndpointAudioWanted(id, packet.ssrc)
             if (wanted) {
                 audioSequenceNumbers.accepted(packet.ssrc, packet.sequenceNumber)
             } else {
@@ -1137,7 +1151,7 @@ class Endpoint @JvmOverloads constructor(
         }
 
         return when (packet) {
-            is VideoRtpPacket -> acceptVideo && bitrateController.accept(packetInfo)
+            is VideoRtpPacket -> pluginPermissionMask and 2 != 0 && acceptVideo && bitrateController.accept(packetInfo)
 
             is RtcpSrPacket -> {
                 // TODO: For SRs we're only interested in the ntp/rtp timestamp
