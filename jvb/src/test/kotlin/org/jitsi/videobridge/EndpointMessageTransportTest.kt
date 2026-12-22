@@ -80,10 +80,7 @@ class EndpointMessageTransportTest : ShouldSpec() {
         }
     }
 
-    private fun setup(
-        endpointId: String,
-        canPublishData: Boolean = true
-    ): Pair<Conference, EndpointMessageTransport> {
+    private fun setup(endpointId: String, canPublishData: Boolean = true): Pair<Conference, EndpointMessageTransport> {
         val conference = mockk<Conference>(relaxed = true) {
             every { isExpired } returns false
             every { localEndpoints } returns emptyList()

@@ -34,7 +34,6 @@ import org.jitsi.nlj.Transceiver
 import org.jitsi.nlj.TransceiverEventHandler
 import org.jitsi.nlj.format.PayloadType
 import org.jitsi.nlj.format.PayloadTypeEncoding
-import org.jitsi.rtp.extensions.looksLikeRtp
 import org.jitsi.nlj.rtp.AudioRtpPacket
 import org.jitsi.nlj.rtp.ParsedVideoPacket
 import org.jitsi.nlj.rtp.RtpExtension
@@ -51,6 +50,7 @@ import org.jitsi.nlj.util.LocalSsrcAssociation
 import org.jitsi.nlj.util.PacketInfoQueue
 import org.jitsi.nlj.util.RemoteSsrcAssociation
 import org.jitsi.rtp.UnparsedPacket
+import org.jitsi.rtp.extensions.looksLikeRtp
 import org.jitsi.rtp.extensions.unsigned.toPositiveInt
 import org.jitsi.rtp.rtcp.RtcpSrPacket
 import org.jitsi.rtp.rtcp.rtcpfb.RtcpFbPacket
@@ -1137,7 +1137,9 @@ class Endpoint @JvmOverloads constructor(
             // Each reason in wants() to reject an audio packet must go through this call to
             // [AudioSequenceNumberRewriter.dropped], so that the gap is closed. Packets that are lost later (for
             // example, when the send queue is full) are not recorded, and the receiver sees them as ordinary loss.
-            val wanted = pluginPermissionMask and 2 != 0 && isTransportConnected() && acceptAudio && conference.isEndpointAudioWanted(id, packet.ssrc)
+            val wanted =
+                pluginPermissionMask and 2 != 0 && isTransportConnected() && acceptAudio &&
+                    conference.isEndpointAudioWanted(id, packet.ssrc)
             if (wanted) {
                 audioSequenceNumbers.accepted(packet.ssrc, packet.sequenceNumber)
             } else {
