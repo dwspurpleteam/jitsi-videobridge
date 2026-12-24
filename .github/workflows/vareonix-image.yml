@@ -9,9 +9,11 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
-  image:
+  smoke:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.ref_name == 'feat/plugins'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -40,11 +42,11 @@ jobs:
           done
           docker logs service
           exit 1
-      - name: Request deployment
-        if: github.ref_name == 'master' && github.event_name != 'pull_request' && github.repository_owner == 'dwspurpleteam'
-        env:
-          GH_TOKEN: ${{ secrets.DEPLOYER_TOKEN }}
-        run: |
-          gh api repos/dwspurpleteam/deployer/dispatches -f event_type=image \
-            -f 'client_payload[service]=jitsijvb' -f "client_payload[sha]=$GITHUB_SHA" \
-            -f "client_payload[repository]=$GITHUB_REPOSITORY"
+
+  image:
+    if: github.event_name != 'pull_request' && github.ref_name == 'master' && github.repository_owner == 'dwspurpleteam'
+    uses: dwspurpleteam/.github/.github/workflows/image.yml@main
+    with:
+      service: jitsijvb
+      dockerfile: Dockerfile.vareonix
+    secrets: inherit
