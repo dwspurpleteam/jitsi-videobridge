@@ -529,6 +529,10 @@ public class EndpointMessageTransport
     @Override
     public BridgeChannelMessage endpointMessage(EndpointMessage message)
     {
+        if (!endpoint.getCanPublishData())
+        {
+            return null;
+        }
         if (endpoint.getVisitor())
         {
             getLogger().warn("Not forwarding endpoint message from visitor endpoint");
@@ -600,6 +604,10 @@ public class EndpointMessageTransport
     @Override
     public BridgeChannelMessage endpointStats(@NotNull EndpointStats message)
     {
+        if (!endpoint.getCanPublishData())
+        {
+            return null;
+        }
         if (endpoint.getVisitor())
         {
             getLogger().warn("Not forwarding endpoint stats from visitor endpoint");

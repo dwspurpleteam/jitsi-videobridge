@@ -1,0 +1,50 @@
+name: Check vareonix image
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master, feat/plugins]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.vareonix
+          load: true
+          tags: vareonix-jitsi-videobridge:check
+      - name: Check JVM startup
+        run: |
+          docker network create jitsi-smoke
+          docker run -d --name prosody --network jitsi-smoke \
+            -e JICOFO_AUTH_PASSWORD=focus-test -e JVB_AUTH_PASSWORD=bridge-test \
+            ghcr.io/jitsi/prosody:stable-11509-2
+          docker run -d --name service --network jitsi-smoke \
+            -e XMPP_SERVER=prosody -e JVB_AUTH_PASSWORD=bridge-test -e JVB_ADVERTISE_IPS=127.0.0.1 -e VIDEOBRIDGE_MAX_MEMORY=192m \
+            vareonix-jitsi-videobridge:check
+          for attempt in {1..15}; do
+            if docker top service -eo pid,args | grep -q 'java .*org\.jitsi\.videobridge\.MainKt'; then
+              sleep 5
+              docker top service -eo pid,args | grep -q 'java .*org\.jitsi\.videobridge\.MainKt' && exit 0
+            fi
+            sleep 2
+          done
+          docker logs service
+          exit 1
+      - name: Request deployment
+        if: github.ref_name == 'master' && github.event_name != 'pull_request' && github.repository_owner == 'dwspurpleteam'
+        env:
+          GH_TOKEN: ${{ secrets.DEPLOYER_TOKEN }}
+        run: |
+          gh api repos/dwspurpleteam/deployer/dispatches -f event_type=image \
+            -f 'client_payload[service]=jitsijvb' -f "client_payload[sha]=$GITHUB_SHA" \
+            -f "client_payload[repository]=$GITHUB_REPOSITORY"
